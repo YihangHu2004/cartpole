@@ -58,8 +58,7 @@ The goal is to maximize the total cumulative reward per episode.
 ## ⚙️ Project Structure
 
 ```
-
-cartpole_project/
+Final_Project/
 │
 ├── agents/
 │   ├── cartpole_dqn.py        # Provided DQN reference implementation
@@ -78,8 +77,7 @@ cartpole_project/
 ├── train.py                   # Main training script
 ├── requirements.txt           # Python dependencies
 └── assets/                    # Project images and demo GIF
-
-````
+```
 
 ### 🧠 `train.py`
 
@@ -119,7 +117,7 @@ venv\Scripts\activate           # (Windows)
 
 # Install dependencies
 pip install -r requirements.txt
-````
+```
 
 ### 2️⃣ Run Training
 
@@ -137,6 +135,14 @@ Training progress and score curves will be saved automatically under `scores/`.
 python train.py --evaluate --algorithm dqn --eval-episodes 100
 python train.py --evaluate --algorithm ppo --eval-episodes 100
 python train.py --evaluate --algorithm a2c --eval-episodes 100
+```
+
+### 4️⃣ Optional Offline RL Workflow
+
+```bash
+python agents/dataset_collector.py
+python agents/offline_train.py
+python agents/evaluate_offline.py
 ```
 
 ---
