@@ -4,7 +4,6 @@
 
 # 🧠 CartPole Reinforcement Learning Project
 
-This project is part of the **STA303 Artificial Intelligence Course Project (2025–2026)**.  
 It focuses on implementing, training, and analyzing reinforcement learning (RL) algorithms using the **CartPole-v1** environment provided by **Gymnasium**.
 
 ---
