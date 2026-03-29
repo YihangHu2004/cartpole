@@ -4,6 +4,10 @@
 
 # 🧠 CartPole Reinforcement Learning Project
 
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Gymnasium](https://img.shields.io/badge/Gymnasium-CartPole--v1-00875A)](https://gymnasium.farama.org/environments/classic_control/cart_pole/)
+
 This project is part of the **STA303 Artificial Intelligence Course Project (2025–2026)**.  
 It focuses on implementing, training, and analyzing reinforcement learning (RL) algorithms using the **CartPole-v1** environment provided by **Gymnasium**.
 
@@ -59,15 +63,21 @@ cartpole_project/
 │
 ├── agents/
 │   ├── cartpole_dqn.py        # Provided DQN reference implementation
-│   ├── cartpole_ppo.py        # (To be implemented by students)
-│   └── cartpole_actorcritic.py # (To be implemented by students)
+│   ├── cartpole_ppo.py        # PPO implementation
+│   ├── A2C.py                 # A2C implementation
+│   ├── offline_train.py       # Offline RL training
+│   └── evaluate_offline.py    # Offline model evaluation
 │
+├── datasets/                  # Expert trajectories for offline RL
+├── models/                    # Saved checkpoints
 ├── scores/
-│   └── score_logger.py        # Handles logging and visualization
+│   ├── *.csv                  # Episode score logs
+│   ├── *.png                  # Training curve visualizations
+│   └── score_logger.py        # Logging and plotting utility
 │
 ├── train.py                   # Main training script
-├── requirements.txt            # Python dependencies
-└── assets/                     # Optional images or results
+├── requirements.txt           # Python dependencies
+└── assets/                    # Project images and demo GIF
 
 ````
 
@@ -114,10 +124,20 @@ pip install -r requirements.txt
 ### 2️⃣ Run Training
 
 ```bash
-python train.py
+python train.py --algorithm dqn --episodes 600
+python train.py --algorithm ppo --episodes 600
+python train.py --algorithm a2c --episodes 600
 ```
 
 Training progress and score curves will be saved automatically under `scores/`.
+
+### 3️⃣ Evaluate Trained Models
+
+```bash
+python train.py --evaluate --algorithm dqn --eval-episodes 100
+python train.py --evaluate --algorithm ppo --eval-episodes 100
+python train.py --evaluate --algorithm a2c --eval-episodes 100
+```
 
 ---
 

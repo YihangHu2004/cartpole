@@ -22,6 +22,21 @@ env/
 .DS_Store
 Thumbs.db
 
+# Build and packaging artifacts
+build/
+dist/
+*.egg-info/
+
+# Jupyter and experiment outputs
+*.ipynb_checkpoints
+.tensorboard/
+runs/
+wandb/
+
+# Optional local data snapshots
+*.tmp
+*.bak
+
 # Secrets
 .env
 .env.*
