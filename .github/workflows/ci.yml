@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    env:
+      MPLBACKEND: Agg
+      SDL_VIDEODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install (CPU-only PyTorch)
+        run: |
+          python -m pip install -U pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Shipped models still balance the pole (20 episodes each)
+        run: |
+          python tools/evaluate_all.py --episodes 20 --no-robustness
+          python -c "import csv; r=list(csv.DictReader(open('results/evaluation.csv'))); bad=[x['model'] for x in r if float(x['mean'])<475]; assert not bad, bad; print('all', len(r), 'models >= 475')"
+      - name: Training runs end to end (3 episodes per algorithm)
+        run: |
+          for algo in dqn ppo a2c; do python train.py --algorithm $algo --episodes 3; done
+          python train.py --evaluate --algorithm ppo --eval-episodes 2

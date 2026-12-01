@@ -1,200 +1,154 @@
-<h3 align="center">
-  <img src="assets/cartpole_icon_web.png" width="260" alt="cartpole icon">
-</h3>
+<h1 align="center">CartPole: DQN vs PPO vs A2C, plus behavior cloning</h1>
 
-# CartPole Reinforcement Learning Project
+<p align="center">
+  Three deep-RL agents written from scratch in PyTorch, trained on CartPole-v1, then imitated by supervised
+  "behavior cloning" policies. All six score a perfect 500/500. A sensor-noise stress test is what tells them apart.
+</p>
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Gymnasium](https://img.shields.io/badge/Gymnasium-CartPole--v1-00875A)](https://gymnasium.farama.org/environments/classic_control/cart_pole/)
+<p align="center">
+  <a href="https://github.com/YihangHu2004/cartpole/actions/workflows/ci.yml"><img src="https://github.com/YihangHu2004/cartpole/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white" alt="PyTorch 2.x">
+  <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/"><img src="https://img.shields.io/badge/Gymnasium-CartPole--v1-00875A" alt="Gymnasium CartPole-v1"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+</p>
 
-This project is the implementation workspace for the STA303 AI course project (2025-2026), focusing on CartPole-v1 with online RL (DQN/PPO/A2C) and offline imitation-learning extensions.
+<p align="center">
+  <img src="assets/demo.gif" width="760" alt="The three trained agents balance the pole side by side on the same episode with noisy sensors. A2C loses the pole at step 350 and greys out; DQN and PPO are still balancing at step 400.">
+</p>
+<p align="center"><sub>The shipped models on one episode with noisy sensors (σ = 0.3). This episode was picked because A2C falls in it, but the averages below show the same ranking.</sub></p>
 
-## 1. Problem Description
+## Results
 
-CartPole-v1 is a classic control task:
-- State: 4D continuous vector [x, x_dot, theta, theta_dot]
-- Action: discrete {0: left, 1: right}
-- Reward: +1 per timestep while the pole remains upright
-- Episode terminates when angle/position exceeds threshold or max steps reached
+### Standard test: everyone is perfect
 
-Goal:
-- Learn a policy maximizing episode return, and reach stable performance under repeated evaluation.
+All six shipped policies balance the pole for the full 500 steps on **100 out of 100** evaluation episodes
+(seeds 10001–10100, greedy actions):
 
-## 2. What This Repository Implements
+| Model | Mean score (100 episodes) | Worst episode |
+|---|---:|---:|
+| DQN | 500.0 | 500 |
+| PPO | 500.0 | 500 |
+| A2C | 500.0 | 500 |
+| BC (from DQN) | 500.0 | 500 |
+| BC (from PPO) | 500.0 | 500 |
+| BC (from A2C) | 500.0 | 500 |
 
-This repository already includes a complete training and evaluation pipeline:
-- Unified entry script for training and evaluation
-- Three online algorithms with a common interface
-- Score logging to CSV and learning curves to PNG
-- Model checkpoint saving/loading
-- Optional offline workflow (expert data collection + behavior cloning)
+### Stress test: noisy sensors
 
-## 3. Project Architecture (Actual Files)
+To tell them apart, episodes run to 1000 steps and every observation the agent sees gets Gaussian noise
+with std σ·(1, 1, 0.1, 1) on (cart position, cart velocity, pole angle, pole angular velocity).
+The physics stays exact. Only the agent's view gets blurred.
 
-```text
-Final_Project/
-|- agents/
-|  |- cartpole_dqn.py          # DQN agent (value-based, replay buffer, target net)
-|  |- cartpole_ppo.py          # PPO agent (actor-critic, GAE, clipped objective)
-|  |- A2C.py                   # A2C agent (actor-critic with entropy scheduling)
-|  |- dataset_collector.py     # expert/random/human demo collection tools
-|  |- offline_train.py         # behavior cloning training from datasets
-|  \- evaluate_offline.py      # offline/hybrid comparison and analysis tools
-|- scores/
-|  |- score_logger.py          # CSV logging + curve plotting
-|  |- CartPole-v1_*_scores.csv
-|  \- CartPole-v1_*_scores.png
-|- datasets/                   # expert demonstration datasets (*.pkl)
-|- models/                     # trained online models and BC models
-|- assets/                     # icon/demo assets
-|- train.py                    # unified online train/evaluate entry point
-|- ALGORITHM_GUIDE.md          # algorithm notes
-|- requirements.txt            # dependencies
-|- LICENSE
-\- report.pdf
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/robustness-dark.png">
+    <img src="assets/robustness-light.png" width="780" alt="Two line charts of mean steps survived out of 1000 versus sensor noise from 0 to 0.5. Online agents: DQN degrades slowest (493 at 0.5), then PPO (271), then A2C (193), which already drops at 0.2. Behavior clones: the PPO clone is the most robust (236 at 0.5); the DQN clone collapses fastest (110).">
+  </picture>
+</p>
 
-## 4. Core Module Responsibilities
+Mean steps survived out of 1000, 30 episodes per cell:
 
-### 4.1 train.py (Orchestrator)
+| Model | σ = 0 | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---:|---:|---:|---:|---:|---:|
+| DQN | 1000 | 1000 | 1000 | 988 | **847** | **493** |
+| PPO | 1000 | 1000 | 1000 | 980 | 536 | 271 |
+| A2C | 1000 | 1000 | 934 | 570 | 293 | 193 |
+| BC (from DQN) | 1000 | 1000 | 1000 | 497 | 172 | 110 |
+| BC (from PPO) | 1000 | 1000 | 1000 | **944** | 520 | 236 |
+| BC (from A2C) | 1000 | 1000 | 976 | 595 | 392 | 211 |
 
-`train.py` provides one consistent CLI for all online algorithms:
-- `train(...)`: environment loop, action selection, stepping, learning callback, score logging, checkpoint saving
-- `evaluate(...)`: load checkpoint, run greedy policy, optional rendering, report average score
+What it shows:
 
-Supported algorithms in CLI:
-- `dqn`
-- `ppo`
-- `a2c`
+- **DQN is the most noise-tolerant agent.** It still averages about half the episode at σ = 0.5.
+  A2C is the first to break, already slipping at σ = 0.2.
+- **A clone is not as good as its teacher.** The BC policies match their expert on clean data,
+  but they only learned from states the expert visited. Noise pushes them into unfamiliar states.
+  The DQN clone suffers most: it falls from 988 to 497 at σ = 0.3, while its teacher holds on.
+- **PPO's clone is the exception.** It survives nearly as well as PPO itself, probably because PPO's policy is
+  smoother and therefore easier to imitate.
 
-Important runtime options:
-- `--algorithm {dqn,ppo,a2c}`
-- `--episodes` (training episodes)
-- `--evaluate` (switch to evaluation mode)
-- `--eval-episodes` (evaluation episodes)
-- `--render` (visual rendering during eval)
-- `--no-penalty` (disable terminal penalty used in training)
+### Training curves
 
-### 4.2 agents/cartpole_dqn.py
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/training-dark.png">
+    <img src="assets/training-light.png" width="760" alt="Training curves: steps balanced per episode with a 20-episode moving average. DQN first reaches 500 around episode 130 but collapses twice later; PPO climbs to around 500 by about episode 270; A2C oscillates between 300 and 500.">
+  </picture>
+</p>
 
-- Q-network + target network architecture
-- Replay buffer and mini-batch TD updates
-- Epsilon-greedy exploration with decay
-- Public API compatible with `train.py`: `act`, `step`, `save`, `load`
+| | Episodes trained | First 500-step episode | First 10 in a row at 500 | Mean of last 100 episodes |
+|---|---:|---:|---:|---:|
+| DQN | 600 | 131 | 145 | 423.8 |
+| PPO | 338 | 140 | 239 | 476.4 |
+| A2C | 500 | 164 | 335 | 441.6 |
 
-### 4.3 agents/cartpole_ppo.py
+DQN learns fastest but is unstable during training: it has two large collapses, a known failure mode of
+Q-learning with function approximation. PPO's clipped updates give the smoothest, most stable curve. A2C learns,
+but it keeps oscillating. The final saved weights of all three are perfect on the standard test.
 
-- Actor-Critic style PPO implementation
-- GAE advantage estimation
-- PPO clipped surrogate objective
-- Multiple epochs per rollout update
-- Public API compatible with `train.py`
-
-### 4.4 agents/A2C.py
-
-- Advantage Actor-Critic implementation
-- Separate actor and critic optimization
-- Entropy regularization + entropy decay strategy
-- Public API compatible with `train.py`
-
-### 4.5 Offline Extension Scripts
-
-- `agents/dataset_collector.py`
-  - Collect demonstrations from expert agents, random policy, or keyboard input
-  - Save datasets as `.pkl`
-- `agents/offline_train.py`
-  - Behavior Cloning (supervised learning on state-action pairs)
-  - Save BC checkpoints in `models/`
-- `agents/evaluate_offline.py`
-  - Compare online/offline/hybrid methods with plots/tables
-
-## 5. Data Flow and Artifact Flow
-
-### 5.1 Online Training Flow
-
-1. Initialize env and selected agent
-2. Roll out episodes in CartPole-v1
-3. For each transition, call `agent.step(...)`
-4. Log score to CSV and update PNG via `ScoreLogger`
-5. Save final checkpoint to `models/cartpole_<algo>.torch`
-
-### 5.2 Evaluation Flow
-
-1. Load selected checkpoint
-2. Run greedy policy for `--eval-episodes`
-3. Print per-episode and average scores
-
-### 5.3 Offline Flow (Optional)
-
-1. Collect expert trajectories -> `datasets/expert_<algo>.pkl`
-2. Train behavior cloning model -> `models/bc_expert_<algo>.pth`
-3. Evaluate and compare with online baselines
-
-## 6. Environment Setup
+## Quick start
 
 ```bash
-python -m venv venv
-
-# Windows
-venv\Scripts\activate
-
-# macOS/Linux
-source venv/bin/activate
-
+git clone https://github.com/YihangHu2004/cartpole.git
+cd cartpole
+python -m venv venv && source venv/bin/activate      # Windows: venv\Scripts\activate
 pip install -r requirements.txt
+
+python train.py --evaluate --algorithm ppo --render  # watch a shipped model
+python tools/evaluate_all.py                         # reproduce both result tables (~1 min)
 ```
 
-## 7. Run Commands
-
-### 7.1 Online Training
+Train your own (CPU is fine):
 
 ```bash
 python train.py --algorithm dqn --episodes 600
-python train.py --algorithm ppo --episodes 600
-python train.py --algorithm a2c --episodes 600
+python train.py --algorithm ppo --episodes 338
+python train.py --algorithm a2c --episodes 500
 ```
 
-### 7.2 Online Evaluation
+> **Note:** training overwrites `models/cartpole_<algo>.torch` and `scores/CartPole-v1_<algo>_scores.*`.
+> `git checkout models scores` brings back the shipped versions.
+
+Behavior cloning (collect expert demonstrations → supervised training → evaluate):
 
 ```bash
-python train.py --evaluate --algorithm dqn --eval-episodes 100
-python train.py --evaluate --algorithm ppo --eval-episodes 100
-python train.py --evaluate --algorithm a2c --eval-episodes 100
+python agents/offline_train.py --algorithm all
 ```
 
-### 7.3 Offline Pipeline (Optional)
+## How the agents work
 
-```bash
-python agents/dataset_collector.py
-python agents/offline_train.py
-python agents/evaluate_offline.py
+| | Type | Key ideas in this implementation | File |
+|---|---|---|---|
+| **DQN** | value-based, off-policy | replay buffer, target network, ε-greedy with decay | `agents/cartpole_dqn.py` |
+| **PPO** | policy gradient, on-policy | actor-critic, GAE advantages, clipped surrogate objective, several epochs per rollout, entropy schedule | `agents/cartpole_ppo.py` |
+| **A2C** | policy gradient, on-policy | separate actor and critic, advantage = TD error, entropy decay | `agents/A2C.py` |
+| **BC** | supervised imitation | MLP trained with cross-entropy on (state, expert action) pairs | `agents/offline_train.py` |
+
+All three RL agents expose the same `act / step / save / load` interface, so `train.py` runs them with one loop.
+A small terminal penalty (reward −1 when the pole falls) is on by default; `--no-penalty` disables it.
+`ALGORITHM_GUIDE.md` (Chinese) has more detail, and `report.pdf` is the full course report.
+
+## Project layout
+
+```text
+train.py                  train / evaluate any online agent (one CLI)
+agents/                   DQN, PPO, A2C, behavior cloning, dataset tools
+models/                   shipped weights: cartpole_{dqn,ppo,a2c}.torch, bc_expert_*.pth
+datasets/                 expert demonstrations used for behavior cloning (*.pkl)
+scores/                   training logs (CSV) and the logger
+tools/evaluate_all.py     standard test + noise sweep -> results/*.csv
+tools/plot_results.py     README charts
+tools/make_demo_gif.py    README demo GIF
+results/                  evaluation.csv, robustness.csv
+assets/                   GIF and charts
 ```
 
-## 8. Expected Outputs
+## Acknowledgements
 
-After training/evaluation, you should see:
-- Score logs: `scores/CartPole-v1_<algo>_scores.csv`
-- Curves: `scores/CartPole-v1_<algo>_scores.png`
-- Online checkpoints: `models/cartpole_<algo>.torch`
-- Offline datasets/checkpoints (if used): `datasets/*.pkl`, `models/bc_*.pth`
-
-## 9. Reproducibility Notes
-
-- Keep algorithm and episode settings fixed when comparing methods.
-- Use the same evaluation episode count for fair comparison.
-- For report figures, prefer curves generated by `scores/score_logger.py` and evaluation summaries from `train.py`.
-
-## 10. Roadmap
-
-- Add stricter experiment configuration management (centralized seeds/config files)
-- Add CI for smoke tests and basic training/evaluation checks
-- Add standardized benchmark table for DQN/PPO/A2C/BC comparison
+Started from [Greg Surma's CartPole DQN](https://github.com/gsurma/cartpole) (MIT) and rebuilt with PPO, A2C,
+behavior cloning and the evaluation tooling for the STA303 AI course (2025–2026).
 
 ## License
 
-MIT License. See `LICENSE`.
-
-## Acknowledgement
-
-This project framework is adapted from Greg Surma's CartPole DQN repository and extended for STA303 coursework.
+[MIT](LICENSE)
