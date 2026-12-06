@@ -35,3 +35,7 @@ jobs:
         run: |
           for algo in dqn ppo a2c; do python train.py --algorithm $algo --episodes 3; done
           python train.py --evaluate --algorithm ppo --eval-episodes 2
+      - name: Multi-seed tooling runs end to end
+        run: |
+          python tools/multiseed.py --seeds 0 1 --episodes 3 --workers 2
+          python tools/evaluate_seeds.py --episodes 2 --noise-episodes 1 --workers 2

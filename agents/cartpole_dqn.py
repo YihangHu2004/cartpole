@@ -128,6 +128,10 @@ class DQNConfig:
     eps_end: float = EPS_END
     eps_decay: float = EPS_DECAY
     target_update: int = TARGET_UPDATE_STEPS
+    # Off by default (the shipped CartPole setting). Turn on for environments with
+    # larger rewards, e.g. LunarLander, where plain MSE without clipping diverges.
+    huber_loss: bool = False
+    grad_clip: float = 0.0  # max gradient norm; 0 = no clipping
     # Auto-select CUDA if available; CPU is perfectly fine for CartPole
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -248,11 +252,16 @@ class DQNSolver:
             target = r_t + m_t * self.cfg.gamma * q_next            # [B, 1]
 
         # 4) MSE loss between current Q(s,a) and the target
-        loss = nn.functional.mse_loss(q_sa, target)
+        if self.cfg.huber_loss:
+            loss = nn.functional.smooth_l1_loss(q_sa, target)
+        else:
+            loss = nn.functional.mse_loss(q_sa, target)
 
         # 5) Backpropagation step
         self.optim.zero_grad()
         loss.backward()
+        if self.cfg.grad_clip > 0:
+            nn.utils.clip_grad_norm_(self.online.parameters(), self.cfg.grad_clip)
         self.optim.step()
 
         # 6) Exploration decay

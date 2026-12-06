@@ -2,7 +2,8 @@
 
 <p align="center">
   Three deep-RL agents written from scratch in PyTorch, trained on CartPole-v1, then imitated by supervised
-  "behavior cloning" policies. All six score a perfect 500/500. A sensor-noise stress test is what tells them apart.
+  "behavior cloning" policies. All six score a perfect 500/500, so a sensor-noise stress test, 5 independent
+  training seeds per algorithm and a harder task (LunarLander) are what tell them apart.
 </p>
 
 <p align="center">
@@ -20,7 +21,13 @@
 
 ## Results
 
-### Standard test: everyone is perfect
+**Short version:** PPO is the reliable one. It reached 500/500 on all 5 CartPole seeds and was the most
+consistent learner on LunarLander. DQN gives the best single models on both tasks but is a lottery across seeds,
+and with its CartPole hyperparameters it diverges outright on LunarLander. The shipped models below are one
+training run each. [Five seeds per algorithm](#five-seeds-per-algorithm-is-it-the-algorithm-or-the-seed) is where
+the algorithm comparison comes from.
+
+### Standard test: every shipped model is perfect
 
 All six shipped policies balance the pole for the full 500 steps on **100 out of 100** evaluation episodes
 (seeds 10001–10100, greedy actions):
@@ -60,8 +67,9 @@ Mean steps survived out of 1000, 30 episodes per cell:
 
 What it shows:
 
-- **DQN is the most noise-tolerant agent.** It still averages about half the episode at σ = 0.5.
-  A2C is the first to break, already slipping at σ = 0.2.
+- **The shipped DQN is the most noise-tolerant model.** It still averages about half the episode at σ = 0.5.
+  A2C is the first to break, already slipping at σ = 0.2. That ranks these three trained models, not the
+  algorithms: across 5 seeds the shipped DQN turns out to be one of DQN's lucky draws (next section).
 - **A clone is not as good as its teacher.** The BC policies match their expert on clean data,
   but they only learned from states the expert visited. Noise pushes them into unfamiliar states.
   The DQN clone suffers most: it falls from 988 to 497 at σ = 0.3, while its teacher holds on.
@@ -83,9 +91,80 @@ What it shows:
 | PPO | 338 | 140 | 239 | 476.4 |
 | A2C | 500 | 164 | 335 | 441.6 |
 
-DQN learns fastest but is unstable during training: it has two large collapses, a known failure mode of
+These are the training runs behind the shipped models (one per algorithm). DQN learns fastest but is unstable
+during training: it has two large collapses, a known failure mode of
 Q-learning with function approximation. PPO's clipped updates give the smoothest, most stable curve. A2C learns,
 but it keeps oscillating. The final saved weights of all three are perfect on the standard test.
+
+### Five seeds per algorithm: is it the algorithm or the seed?
+
+Each shipped model is a single training run, so the tables above can't separate "DQN is robust" from
+"this DQN got lucky". `tools/multiseed.py` retrains every algorithm from scratch on 5 seeds (0–4), each with
+the same budget of 500 episodes and the default hyperparameters, and evaluates every resulting model with
+the same tests as above.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/seeds-training-dark.png">
+    <img src="assets/seeds-training-light.png" width="820" alt="Three small multiples of CartPole training curves, five thin lines per algorithm plus a bold mean. DQN rises fastest, by episode 130, but its seeds keep swinging between 100 and 500 to the end. PPO's five seeds climb together and settle near 500 by episode 300. A2C learns more slowly and two seeds dip late in training.">
+  </picture>
+</p>
+
+| 5 seeds each | Seeds at 500/500 (standard test) | Standard-test score per seed | Noise σ = 0.3, mean (range) | Noise σ = 0.5, mean (range) |
+|---|---:|---|---:|---:|
+| DQN | 2 / 5 | 160, 347, 500, 315, 500 | 454 (91–942) | 255 (120–457) |
+| PPO | **5 / 5** | 500, 500, 500, 500, 500 | **742** (416–1000) | **398** (98–936) |
+| A2C | 3 / 5 | 500, 495, 500, 500, 489 | 546 (471–600) | 183 (155–267) |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/seeds-robustness-dark.png">
+    <img src="assets/seeds-robustness-light.png" width="820" alt="Noise stress test per seed, three small multiples. DQN's five models are spread from 160 to 1000 steps even without noise. PPO's five all survive 1000 steps up to sigma 0.2 and then fan out. A2C's five stay close together and fall steadily to under 300 at sigma 0.5.">
+  </picture>
+</p>
+
+What changes:
+
+- **PPO is the most reliable algorithm**, not DQN. Every PPO seed is perfect on the standard test and still survives
+  practically every episode at σ = 0.2. Its seeds only fan out from σ = 0.3 on.
+- **DQN is a lottery.** It learns fastest, but its training curve never settles, so the final weights depend on
+  which episode training happens to stop at. Only 2 of 5 seeds end perfect. The shipped DQN (600 episodes)
+  sits at the top of that range, so its noise result above is real for that model but not typical.
+- **A2C is consistent but weak.** Its five seeds are close together, and all of them degrade early under noise.
+
+### Harder task: LunarLander
+
+CartPole is easy enough that nearly anything solves it. The same agents, unchanged, were trained on
+[LunarLander-v3](https://gymnasium.farama.org/environments/box2d/lunar_lander/) (8-D state, 4 actions, shaped
+reward, up to 1000 steps; 200+ counts as solved) for 1000 episodes × 5 seeds, then evaluated greedily on
+100 fresh episodes each.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/lunar-training-dark.png">
+    <img src="assets/lunar-training-light.png" width="900" alt="LunarLander training curves, four small multiples with five seeds each. DQN with its CartPole settings collapses within 100 episodes and stays far below minus 400. DQN with stabilizers peaks near 200 by episode 200; three seeds end above 200, one near 0 and one recovering from minus 400. PPO's seeds climb steadily to between 100 and 200. A2C climbs slowly and is still rising at about 80 when training ends.">
+  </picture>
+</p>
+
+| 5 seeds each | Mean return (100 episodes) per seed | Mean | Episodes ≥ 200 |
+|---|---|---:|---:|
+| DQN, CartPole settings | −625, −4031, −601, −305, −1517 | −1416 | 0% |
+| DQN + stabilizers | −54, **273**, −16, **220**, 180 | 121 | 53% |
+| PPO | 161, 182, 193, 190, 165 | **178** | **66%** |
+| A2C | −32, −5, 112, 87, 181 | 68 | 20% |
+
+- **DQN's CartPole hyperparameters don't transfer.** With γ = 0.999, plain MSE loss, no gradient clipping and a
+  target network synced every 50 steps, LunarLander's ±100 rewards blow the Q-values up in all 5 seeds.
+- **The usual stabilizers fix that.** γ = 0.99, Huber loss, gradient clipping at 10, target sync every 1000 steps
+  and a slower ε decay (`DQNConfig(huber_loss=True, grad_clip=10.0, ...)`, off by default so CartPole is
+  unchanged). With those, DQN produces the two best landers of the whole experiment, which solve the task, but two
+  of its five seeds still end near zero. That's the same pattern as on CartPole.
+- **PPO, untouched, is again the most consistent:** all five seeds land between 161 and 193. None quite averages
+  200 within 1000 episodes, but the curves are still rising.
+- **A2C learns, slowly.** It's still climbing when the budget runs out.
+
+Only DQN got LunarLander-specific settings. PPO and A2C ran with their CartPole defaults, so this compares
+"out of the box" behaviour plus one round of standard DQN fixes, not tuned agents.
 
 ## Quick start
 
@@ -98,6 +177,22 @@ pip install -r requirements.txt
 python train.py --evaluate --algorithm ppo --render  # watch a shipped model
 python tools/evaluate_all.py                         # reproduce both result tables (~1 min)
 ```
+
+Reproduce the multi-seed and LunarLander experiments (all runs in parallel; times on a 10-core laptop):
+
+```bash
+python tools/multiseed.py                                                  # CartPole, 3 algos x 5 seeds (~5 min)
+python tools/evaluate_seeds.py
+pip install "gymnasium[box2d]"                                             # LunarLander needs Box2D (and swig on Linux)
+python tools/multiseed.py --env LunarLander-v3 --episodes 1000             # ~17 min
+python tools/multiseed.py --env LunarLander-v3 --episodes 1000 --algos dqnfix
+python tools/evaluate_seeds.py --env LunarLander-v3
+python tools/plot_seeds.py
+```
+
+Training logs for every seed are committed in `runs/`; the weights aren't (about 13 MB), so evaluating needs a
+retrain. Thread scheduling makes PyTorch on CPU not bit-for-bit deterministic, so expect numbers close to, not
+identical with, the tables above.
 
 Train your own (CPU is fine):
 
@@ -140,7 +235,11 @@ scores/                   training logs (CSV) and the logger
 tools/evaluate_all.py     standard test + noise sweep -> results/*.csv
 tools/plot_results.py     README charts
 tools/make_demo_gif.py    README demo GIF
-results/                  evaluation.csv, robustness.csv
+tools/multiseed.py        retrain every algorithm on several seeds, any env (CartPole, LunarLander)
+tools/evaluate_seeds.py   evaluate every seed's model -> results/seeds_<env>.csv
+tools/plot_seeds.py       multi-seed and LunarLander charts
+runs/<env>/               per-seed training logs (episode, return, steps)
+results/                  evaluation.csv, robustness.csv, seeds_*.csv
 assets/                   GIF and charts
 ```
 

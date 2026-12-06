@@ -40,3 +40,4 @@ wandb/
 # Secrets
 .env
 .env.*
+runs/**/*.torch
