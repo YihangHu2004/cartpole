@@ -30,7 +30,7 @@ dist/
 # Jupyter and experiment outputs
 *.ipynb_checkpoints
 .tensorboard/
-runs/
+runs/**/*.torch
 wandb/
 
 # Optional local data snapshots
@@ -40,4 +40,3 @@ wandb/
 # Secrets
 .env
 .env.*
-runs/**/*.torch
