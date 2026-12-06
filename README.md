@@ -21,9 +21,9 @@
 
 ## Results
 
-**Short version:** PPO is the reliable one. It reached 500/500 on all 5 CartPole seeds and was the most
-consistent learner on LunarLander. DQN gives the best single models on both tasks but is a lottery across seeds,
-and with its CartPole hyperparameters it diverges outright on LunarLander. The shipped models below are one
+**Short version:** PPO is the reliable one. It reached 500/500 on all 5 CartPole seeds and solves LunarLander
+(mean return 222 across 5 seeds) with its CartPole settings unchanged. DQN gives the best single models on both
+tasks but is a lottery across seeds, and with its CartPole hyperparameters it diverges outright on LunarLander. The shipped models below are one
 training run each. [Five seeds per algorithm](#five-seeds-per-algorithm-is-it-the-algorithm-or-the-seed) is where
 the algorithm comparison comes from.
 
@@ -136,32 +136,34 @@ What changes:
 
 CartPole is easy enough that nearly anything solves it. The same agents, unchanged, were trained on
 [LunarLander-v3](https://gymnasium.farama.org/environments/box2d/lunar_lander/) (8-D state, 4 actions, shaped
-reward, up to 1000 steps; 200+ counts as solved) for 1000 episodes × 5 seeds, then evaluated greedily on
-100 fresh episodes each.
+reward, up to 1000 steps; 200+ counts as solved) for 2000 episodes × 5 seeds, then evaluated greedily on
+100 fresh episodes each. (DQN with its CartPole settings was stopped at 1000: it had diverged within 100.)
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/lunar-training-dark.png">
-    <img src="assets/lunar-training-light.png" width="900" alt="LunarLander training curves, four small multiples with five seeds each. DQN with its CartPole settings collapses within 100 episodes and stays far below minus 400. DQN with stabilizers peaks near 200 by episode 200; three seeds end above 200, one near 0 and one recovering from minus 400. PPO's seeds climb steadily to between 100 and 200. A2C climbs slowly and is still rising at about 80 when training ends.">
+    <img src="assets/lunar-training-light.png" width="900" alt="LunarLander training curves, four small multiples with five seeds each. DQN with its CartPole settings collapses within 100 episodes and stays far below minus 400. DQN with stabilizers reaches 200 by episode 200; three seeds end above 200 (one of them after a deep dip around episode 1000), one never stabilises and sinks below minus 400, and one collapses around episode 1600. PPO's five seeds climb steadily and converge together just under 200. A2C climbs more slowly and levels off between 130 and 230 after episode 1200.">
   </picture>
 </p>
 
 | 5 seeds each | Mean return (100 episodes) per seed | Mean | Episodes ≥ 200 |
 |---|---|---:|---:|
-| DQN, CartPole settings | −625, −4031, −601, −305, −1517 | −1416 | 0% |
-| DQN + stabilizers | −54, **273**, −16, **220**, 180 | 121 | 53% |
-| PPO | 161, 182, 193, 190, 165 | **178** | **66%** |
-| A2C | −32, −5, 112, 87, 181 | 68 | 20% |
+| DQN, CartPole settings (1000 episodes) | −625, −4031, −601, −305, −1517 | −1416 | 0% |
+| DQN + stabilizers | **255**, **255**, −234, −789, 173 | −68 | 47% |
+| PPO | 221, 191, 234, 214, 251 | **222** | **81%** |
+| A2C | 226, 81, 205, 153, 220 | 177 | 55% |
 
 - **DQN's CartPole hyperparameters don't transfer.** With γ = 0.999, plain MSE loss, no gradient clipping and a
   target network synced every 50 steps, LunarLander's ±100 rewards blow the Q-values up in all 5 seeds.
 - **The usual stabilizers fix that.** γ = 0.99, Huber loss, gradient clipping at 10, target sync every 1000 steps
   and a slower ε decay (`DQNConfig(huber_loss=True, grad_clip=10.0, ...)`, off by default so CartPole is
-  unchanged). With those, DQN produces the two best landers of the whole experiment, which solve the task, but two
-  of its five seeds still end near zero. That's the same pattern as on CartPole.
-- **PPO, untouched, is again the most consistent:** all five seeds land between 161 and 193. None quite averages
-  200 within 1000 episodes, but the curves are still rising.
-- **A2C learns, slowly.** It's still climbing when the budget runs out.
+  unchanged). With those, DQN produces the two best landers of the whole experiment, but two of its five seeds
+  end far below zero. One of them was at 244 (last-100 training mean) after 1000 episodes and ends at −789,
+  while another seed went the other way, from −270 back up to 234. That's the same pattern as on
+  CartPole, only sharper: the result depends on the seed and on when you stop.
+- **PPO, untouched, is again the most consistent:** four of five seeds average 200 or more, and the fifth gets 191.
+- **A2C gets there more slowly and less evenly:** three seeds solve the task and two level off well below 200.
+  At 1000 episodes it was still far from solving (mean 68), so the extra budget mattered most for A2C.
 
 Only DQN got LunarLander-specific settings. PPO and A2C ran with their CartPole defaults, so this compares
 "out of the box" behaviour plus one round of standard DQN fixes, not tuned agents.
@@ -184,15 +186,15 @@ Reproduce the multi-seed and LunarLander experiments (all runs in parallel; time
 python tools/multiseed.py                                                  # CartPole, 3 algos x 5 seeds (~5 min)
 python tools/evaluate_seeds.py
 pip install "gymnasium[box2d]"                                             # LunarLander needs Box2D (and swig on Linux)
-python tools/multiseed.py --env LunarLander-v3 --episodes 1000             # ~17 min
-python tools/multiseed.py --env LunarLander-v3 --episodes 1000 --algos dqnfix
+python tools/multiseed.py --env LunarLander-v3 --episodes 1000 --algos dqn  # ~17 min, diverges
+python tools/multiseed.py --env LunarLander-v3 --episodes 2000 --algos dqnfix ppo a2c   # ~20 min
 python tools/evaluate_seeds.py --env LunarLander-v3
 python tools/plot_seeds.py
 ```
 
 Training logs for every seed are committed in `runs/`; the weights aren't (about 13 MB), so evaluating needs a
-retrain. Thread scheduling makes PyTorch on CPU not bit-for-bit deterministic, so expect numbers close to, not
-identical with, the tables above.
+retrain. Runs are seeded and repeated exactly on the same machine (the 2000-episode runs match the earlier
+1000-episode runs episode for episode), but other PyTorch versions or CPUs can give slightly different numbers.
 
 Train your own (CPU is fine):
 
