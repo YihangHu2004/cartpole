@@ -1,9 +1,8 @@
-<h1 align="center">CartPole: DQN vs PPO vs A2C, plus behavior cloning</h1>
+<h1 align="center">DQN vs PPO vs A2C: CartPole, LunarLander and behavior cloning</h1>
 
 <p align="center">
-  Three deep-RL agents written from scratch in PyTorch, trained on CartPole-v1, then imitated by supervised
-  "behavior cloning" policies. All six score a perfect 500/500, so a sensor-noise stress test, 5 independent
-  training seeds per algorithm and a harder task (LunarLander) are what tell them apart.
+  Three deep-RL agents written from scratch in PyTorch and compared the careful way: a sensor-noise stress test,
+  5 independent training seeds per algorithm, and a second, harder task.
 </p>
 
 <p align="center">
@@ -11,21 +10,28 @@
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white" alt="PyTorch 2.x">
   <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/"><img src="https://img.shields.io/badge/Gymnasium-CartPole--v1-00875A" alt="Gymnasium CartPole-v1"></a>
+  <a href="https://gymnasium.farama.org/environments/box2d/lunar_lander/"><img src="https://img.shields.io/badge/Gymnasium-LunarLander--v3-00875A" alt="Gymnasium LunarLander-v3"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
   <img src="assets/demo.gif" width="760" alt="The three trained agents balance the pole side by side on the same episode with noisy sensors. A2C loses the pole at step 350 and greys out; DQN and PPO are still balancing at step 400.">
 </p>
-<p align="center"><sub>The shipped models on one episode with noisy sensors (σ = 0.3). This episode was picked because A2C falls in it, but the averages below show the same ranking.</sub></p>
+<p align="center"><sub>The shipped models on one episode with noisy sensors (σ = 0.3). This episode was picked because A2C falls in it; the noise table below shows the same order for these three models.</sub></p>
 
 ## Results
 
-**Short version:** PPO is the reliable one. It reached 500/500 on all 5 CartPole seeds and solves LunarLander
-(mean return 222 across 5 seeds) with its CartPole settings unchanged. DQN gives the best single models on both
-tasks but is a lottery across seeds, and with its CartPole hyperparameters it diverges outright on LunarLander. The shipped models below are one
-training run each. [Five seeds per algorithm](#five-seeds-per-algorithm-is-it-the-algorithm-or-the-seed) is where
-the algorithm comparison comes from.
+| Finding | Evidence |
+|---|---|
+| **PPO is the reliable algorithm** | 500/500 on 5 of 5 CartPole seeds; solves LunarLander out of the box (mean 222, 4 of 5 seeds ≥ 200) |
+| **DQN is a lottery** | best single models on both tasks, but 2 of 5 CartPole seeds perfect, and late collapses on LunarLander |
+| **One run can mislead** | the shipped DQN looked most noise-robust; across 5 seeds it was a lucky draw |
+| **Hyperparameters don't travel** | CartPole-tuned DQN diverges on LunarLander in 5 of 5 seeds; Huber loss + gradient clipping fix it |
+| **A clone can be more fragile than its teacher** | the DQN clone halves its survival at σ = 0.3 (988 → 497); the PPO clone stays close to PPO and the A2C clone even beats A2C |
+
+The sections run in that order: the shipped models first (one training run each), then
+[five seeds per algorithm](#five-seeds-per-algorithm-is-it-the-algorithm-or-the-seed), then
+[LunarLander](#harder-task-lunarlander).
 
 ### Standard test: every shipped model is perfect
 
@@ -70,11 +76,12 @@ What it shows:
 - **The shipped DQN is the most noise-tolerant model.** It still averages about half the episode at σ = 0.5.
   A2C is the first to break, already slipping at σ = 0.2. That ranks these three trained models, not the
   algorithms: across 5 seeds the shipped DQN turns out to be one of DQN's lucky draws (next section).
-- **A clone is not as good as its teacher.** The BC policies match their expert on clean data,
-  but they only learned from states the expert visited. Noise pushes them into unfamiliar states.
-  The DQN clone suffers most: it falls from 988 to 497 at σ = 0.3, while its teacher holds on.
-- **PPO's clone is the exception.** It survives nearly as well as PPO itself, probably because PPO's policy is
-  smoother and therefore easier to imitate.
+- **A clone can be more fragile than its teacher.** The BC policies match their expert on clean data,
+  but they only learned from states the expert visited, and noise pushes them into unfamiliar ones.
+  The DQN clone shows it clearly: it falls from 988 to 497 at σ = 0.3, while its teacher holds on.
+- **The PPO and A2C clones don't.** The PPO clone stays within 36 steps of PPO at every noise level, and the
+  A2C clone actually outlasts A2C (by up to 99 steps at σ = 0.4). A plausible reason is that these two experts' policies are smoother
+  and easier to imitate, but this experiment doesn't test that.
 
 ### Training curves
 
@@ -138,6 +145,11 @@ CartPole is easy enough that nearly anything solves it. The same agents, unchang
 [LunarLander-v3](https://gymnasium.farama.org/environments/box2d/lunar_lander/) (8-D state, 4 actions, shaped
 reward, up to 1000 steps; 200+ counts as solved) for 2000 episodes × 5 seeds, then evaluated greedily on
 100 fresh episodes each. (DQN with its CartPole settings was stopped at 1000: it had diverged within 100.)
+
+<p align="center">
+  <img src="assets/lunar.gif" width="820" alt="Three landers on the same LunarLander episode. DQN with its CartPole settings drifts and hovers near the top until the 1000-step limit, return minus 147. DQN with stabilizers lands between the flags, return 285. PPO lands between the flags, return 275.">
+</p>
+<p align="center"><sub>One trained model per algorithm on the first evaluation episode where both working agents score 200+ (<code>tools/make_lunar_gif.py</code>).</sub></p>
 
 <p align="center">
   <picture>
@@ -236,7 +248,8 @@ datasets/                 expert demonstrations used for behavior cloning (*.pkl
 scores/                   training logs (CSV) and the logger
 tools/evaluate_all.py     standard test + noise sweep -> results/*.csv
 tools/plot_results.py     README charts
-tools/make_demo_gif.py    README demo GIF
+tools/make_demo_gif.py    README demo GIF (CartPole)
+tools/make_lunar_gif.py   LunarLander demo GIF (needs weights from multiseed.py)
 tools/multiseed.py        retrain every algorithm on several seeds, any env (CartPole, LunarLander)
 tools/evaluate_seeds.py   evaluate every seed's model -> results/seeds_<env>.csv
 tools/plot_seeds.py       multi-seed and LunarLander charts
